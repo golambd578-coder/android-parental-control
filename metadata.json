@@ -1,0 +1,6 @@
+{
+  "name": "FamilyGuard",
+  "description": "Comprehensive parental control and family safety app for monitoring device status, screen time, safe browsing, remote tools, alerts, and location.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

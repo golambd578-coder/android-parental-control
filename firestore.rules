@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isFamilyMember(familyId) {
+      return isAuthenticated() && (
+        request.auth.token.familyId == familyId ||
+        exists(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid))
+      );
+    }
+    
+    function isParent(familyId) {
+      return isAuthenticated() && (
+        get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.role == 'PARENT'
+      );
+    }
+
+    // User accounts
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId);
+    }
+
+    // Family groups
+    match /families/{familyId} {
+      allow read: if isFamilyMember(familyId);
+      allow create: if isAuthenticated();
+      allow update, delete: if isParent(familyId);
+
+      match /members/{memberId} {
+        allow read: if isFamilyMember(familyId);
+        allow write: if isParent(familyId);
+      }
+
+      match /devices/{deviceId} {
+        allow read: if isFamilyMember(familyId);
+        allow create, delete: if isParent(familyId);
+        allow update: if isFamilyMember(familyId); // Children update their telemetry, Parents update controls
+      }
+
+      match /alerts/{alertId} {
+        allow read: if isFamilyMember(familyId);
+        allow write: if isFamilyMember(familyId);
+      }
+
+      match /schedules/{scheduleId} {
+        allow read: if isFamilyMember(familyId);
+        allow write: if isParent(familyId);
+      }
+
+      match /safe_browsing/{ruleId} {
+        allow read: if isFamilyMember(familyId);
+        allow write: if isParent(familyId);
+      }
+
+      match /telemetry/{telemetryId} {
+        allow read: if isFamilyMember(familyId);
+        allow create, update: if isFamilyMember(familyId);
+      }
+    }
+
+    // Temporary pairing codes (Time-to-Live 15 minutes)
+    match /pairing_codes/{code} {
+      allow read, write: if isAuthenticated();
+    }
+  }
+}
